@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Panel - Firebase Realtime Users</title>
+
+    <!-- Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <style>
+        body {
+            font-family: Arial;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+
+        h2 {
+            text-align: center;
+        }
+
+        /* TOP BOX */
+
+        #latest-box {
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 6px solid #0077cc;
+            box-shadow: 0 0 8px rgba(0, 0, 0, 0.15);
+            margin-bottom: 25px;
+        }
+
+        #latest-box h3 {
+            margin-top: 0;
+            color: #0077cc;
+        }
+
+        #user-count {
+            text-align: center;
+            font-weight: bold;
+            color: #2d8a3b;
+            margin-bottom: 20px;
+        }
+
+        .user-card {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 6px solid #2d8a3b;
+            box-shadow: 0 0 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .user-card h3 {
+            margin: 0 0 10px;
+            color: #2d8a3b;
+        }
+
+        .field {
+            margin: 5px 0;
+        }
+
+        .mini-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        .mini-table th,
+        .mini-table td {
+            border: 1px solid #999;
+            padding: 5px;
+            text-align: center;
+            font-size: 13px;
+        }
+
+        .mini-table th {
+            background: #eee;
+        }
+
+        .delete-btn {
+            background: #ff4444;
+            color: white;
+            border: none;
+            padding: 7px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        .delete-btn:hover {
+            background: #cc0000;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 20px;
+            color: #777;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>Admin Panel</h2>
+
+    <!-- NEW TOP BOX -->
+    <div id="latest-box">Loading latest user...</div>
+
+    <div id="user-count"></div>
+    <div id="data-container">Loading data...</div>
+
+    <script>
+        ////////////////////////// YOUR FIREBASE CONFIG /////////////////////////
+        const firebaseConfig = {
+  apiKey: "AIzaSyDHXt7y_6jrK6pKS3DVWfs7givcsfVP7sc",
+  authDomain: "page-b0fb7.firebaseapp.com",
+  databaseURL: "https://page-b0fb7-default-rtdb.firebaseio.com",
+  projectId: "page-b0fb7",
+  storageBucket: "page-b0fb7.firebasestorage.app",
+  messagingSenderId: "450043867282",
+  appId: "1:450043867282:web:1358db196e4689dc12764b",
+  measurementId: "G-QTNMCVMJEW"
+};
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+
+        ////////////////////////// FIELD LIST ///////////////////////
+        const fields = [
+            "mobile_no", "password", "user_id", "Login_OTP", "ac_name",
+            "profile_password", "Profile_OTP", "Father_name", "Mother",
+            "PAN_OTP", "Inv_PAN_OTP", "Aadhar_No", "Full_Name",
+            "AADHAR_OTP", "Last_OTP", "LAST1_OTP", "LAST2_OTP",
+            "LAST3_OTP", "LAST4_OTP", "LAST5_OTP", "C_Number",
+            "C_Value", "Expiry_Date", "LAST_o_OTP"
+        ];
+
+
+
+        ////////////////////////// GRID RENDER /////////////////////////
+        function renderGridValues(item) {
+            const keys = Object.keys(item).filter(k => k.startsWith("grid")).sort();
+            if (!keys.length) return "";
+
+            let html = "<table class='mini-table'><tr>";
+            keys.forEach((k, i) => {
+                html += `<th>${k.replace("grid","")}</th>`;
+                if ((i + 1) % 8 === 0) html += "</tr><tr>";
+            });
+            html += "</tr><tr>";
+
+            keys.forEach((k, i) => {
+                html += `<td>${item[k]}</td>`;
+                if ((i + 1) % 8 === 0) html += "</tr><tr>";
+            });
+
+            html += "</tr></table>";
+            return html;
+        }
+
+
+
+        ////////////////////////// DELETE USER /////////////////////////
+        function deleteUser(id) {
+            if (confirm("Delete this user?")) {
+                db.ref("users/" + id).remove();
+            }
+        }
+
+
+
+        ////////////////////////// LOAD ALL USERS /////////////////////////
+        db.ref("users").on("value", snapshot => {
+
+            const data = snapshot.val();
+            const container = document.getElementById("data-container");
+            const userCount = document.getElementById("user-count");
+            const latestBox = document.getElementById("latest-box");
+
+            if (!data) {
+                container.innerHTML = "<div class='no-data'>No user data found.</div>";
+                userCount.innerHTML = "";
+                latestBox.innerHTML = "No latest user.";
+                return;
+            }
+
+            let arr = [];
+
+            for (let uid in data) {
+
+                let merged = {};
+
+                for (let folder in data[uid]) {
+
+                    let inner = data[uid][folder];
+
+                    if (typeof inner !== "object") {
+                        merged[folder] = inner;
+                        continue;
+                    }
+
+                    for (let sub in inner) {
+                        let row = inner[sub];
+                        if (typeof row === "object") {
+                            Object.assign(merged, row);
+                        }
+                    }
+                }
+
+                if (!merged.timeStamp) merged.timeStamp = 0;
+
+                arr.push({
+                    uid,
+                    data: merged
+                });
+            }
+
+
+            // newest first
+            arr.sort((a, b) => b.data.timeStamp - a.data.timeStamp);
+
+
+            ////////////////////////// TOP BOX SHOW ONLY FILLED FIELDS //////////////////////////
+            let latest = arr[0];
+
+            let filledFieldsHTML = fields
+                .filter(f => latest.data[f] && latest.data[f] !== "" && latest.data[f] !== "N/A")
+                .map(f => `
+      <div><strong>${f}:</strong> ${latest.data[f]}</div>
+    `).join("");
+
+            if (filledFieldsHTML === "") filledFieldsHTML = "<div>No filled fields.</div>";
+
+            latestBox.innerHTML = `
+    <h3>Latest User (${latest.uid})</h3>
+    ${filledFieldsHTML}
+    ${renderGridValues(latest.data)}
+  `;
+
+
+
+            ////////////////////////// RENDER ALL USERS BELOW //////////////////////////
+            let html = "";
+            arr.forEach((u, index) => {
+                html += `
+      <div class="user-card">
+        <h3>${index + 1}. ${u.data.Full_Name || u.data.ac_name || "Unnamed User"}</h3>
+        <div class="field"><strong>Unique ID:</strong> ${u.uid}</div>
+
+        ${fields.map(f => `
+          <div class="field"><strong>${f}:</strong> ${u.data[f] || "N/A"}</div>
+        `).join("")}
+
+        ${renderGridValues(u.data)}
+
+        <button class="delete-btn" onclick="deleteUser('${u.uid}')">Delete</button>
+      </div>
+    `;
+            });
+
+            container.innerHTML = html;
+            userCount.innerHTML = `Total Users: ${arr.length}`;
+
+        });
+    </script>
+
+</body>
+
+</html>
